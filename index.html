@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Anki HTML Table Converter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #1e1e1e;
+      --panel: #252526;
+      --panel2: #2d2d30;
+      --border: #3c3c3c;
+      --border2: #555;
+      --text: #d4d4d4;
+      --text-dim: #858585;
+      --accent: #569cd6;
+      --accent2: #4ec9b0;
+      --header-bg: #37373d;
+      --btn: #3a3d41;
+      --btn-hover: #45484e;
+      --danger: #f44747;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 13px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── TOOLBAR ── */
+    #toolbar {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+      min-height: 44px;
+    }
+
+    /* ── FORMAT BAR ── */
+    #format-bar {
+      background: var(--panel2);
+      border-bottom: 1px solid var(--border);
+      padding: 4px 10px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+      min-height: 32px;
+    }
+
+    .toolbar-sep {
+      width: 1px;
+      height: 20px;
+      background: var(--border2);
+      margin: 0 2px;
+    }
+
+    .toolbar-label {
+      color: var(--text-dim);
+      font-size: 11px;
+      margin-right: 2px;
+    }
+
+    /* ── BUTTONS ── */
+    .btn {
+      background: var(--btn);
+      color: var(--text);
+      border: 1px solid var(--border2);
+      border-radius: 3px;
+      padding: 3px 9px;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.1s;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn:hover { background: var(--btn-hover); }
+    .btn.accent { background: #0e639c; border-color: #1177bb; color: #fff; }
+    .btn.accent:hover { background: #1177bb; }
+    .btn.danger { background: #6b2020; border-color: var(--danger); }
+    .btn.danger:hover { background: #8b2020; }
+    .btn.small { padding: 2px 6px; font-size: 11px; }
+
+    /* ── FORMAT BUTTONS ── */
+    .fmt-btn {
+      background: var(--btn);
+      color: var(--text);
+      border: 1px solid var(--border2);
+      border-radius: 3px;
+      padding: 2px 8px;
+      font-size: 13px;
+      cursor: pointer;
+      min-width: 26px;
+      text-align: center;
+      user-select: none;
+      line-height: 1.4;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .fmt-btn:hover { background: var(--btn-hover); }
+    .fmt-btn.active { background: #0e639c; border-color: #1177bb; color: #fff; }
+
+    /* ── MAIN LAYOUT ── */
+    #main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── LEFT PANEL ── */
+    #left-panel {
+      width: 55%;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      background: var(--panel2);
+      border-bottom: 1px solid var(--border);
+      padding: 5px 12px;
+      font-size: 11px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      flex-shrink: 0;
+    }
+
+    #table-container {
+      flex: 1;
+      overflow: auto;
+      padding: 16px;
+    }
+
+    /* ── EDITOR TABLE ── */
+    #editor-table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+
+    #editor-table th,
+    #editor-table td {
+      border: 1px solid var(--border2);
+      padding: 0;
+      position: relative;
+      min-width: 80px;
+    }
+
+    #editor-table th {
+      background: var(--header-bg);
+    }
+
+    #editor-table td {
+      background: var(--panel2);
+    }
+
+    /* ── CELL SELECTION ── */
+    #editor-table td.cell-selected {
+      background: rgba(86,156,214,0.18) !important;
+      outline: 2px solid #569cd6;
+      outline-offset: -2px;
+    }
+    #editor-table th.cell-selected {
+      background: rgba(86,156,214,0.28) !important;
+      outline: 2px solid #569cd6;
+      outline-offset: -2px;
+    }
+
+    .cell-editor {
+      display: block;
+      width: 100%;
+      min-height: 32px;
+      padding: 6px 8px;
+      outline: none;
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .cell-editor:focus {
+      background: rgba(86, 156, 214, 0.08);
+      outline: 1px solid var(--accent);
+      outline-offset: -1px;
+    }
+
+    /* ── CLOZE SPANS ── */
+    .cloze { border-radius: 3px; padding: 0 2px; cursor: pointer; font-weight: 500; }
+    .cloze[data-cloze-n="1"] { background: rgba(86,156,214,0.3); color: #9cdcfe; }
+    .cloze[data-cloze-n="2"] { background: rgba(206,145,120,0.3); color: #f4a261; }
+    .cloze[data-cloze-n="3"] { background: rgba(78,201,176,0.3); color: #4ec9b0; }
+    .cloze[data-cloze-n="4"] { background: rgba(197,134,192,0.3); color: #c586c0; }
+    .cloze[data-cloze-n="5"] { background: rgba(244,71,71,0.3); color: #f44747; }
+    .cloze[data-cloze-n="6"] { background: rgba(220,220,170,0.3); color: #dcdcaa; }
+    .cloze[data-cloze-n="7"] { background: rgba(156,220,254,0.3); color: #9cdcfe; }
+    .cloze[data-cloze-n="8"] { background: rgba(206,145,120,0.3); color: #ce9178; }
+    .cloze[data-cloze-n="9"] { background: rgba(78,201,176,0.3); color: #4ec9b0; }
+
+    /* ── RIGHT PANEL ── */
+    #right-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .tabs {
+      display: flex;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .tab {
+      padding: 6px 16px;
+      font-size: 12px;
+      cursor: pointer;
+      color: var(--text-dim);
+      border-bottom: 2px solid transparent;
+      transition: color 0.1s;
+    }
+
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+
+    .tab-content {
+      display: none;
+      flex: 1;
+      overflow: hidden;
+      flex-direction: column;
+    }
+    .tab-content.active { display: flex; }
+
+    /* ── PREVIEW ── */
+    #preview-toolbar {
+      background: var(--panel2);
+      border-bottom: 1px solid var(--border);
+      padding: 5px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    #preview-container {
+      flex: 1;
+      overflow: auto;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+
+    #preview-inner {
+      width: 600px;
+      max-width: 100%;
+    }
+
+    #preview-inner.dark-theme {
+      background: #1a1a2e;
+      color: #e0e0e0;
+      padding: 12px;
+      border-radius: 4px;
+    }
+
+    #preview-inner table { border-collapse: collapse; width: 100%; }
+
+    #preview-inner.light-theme th,
+    #preview-inner.light-theme td {
+      border: 1px solid #ccc;
+      padding: 8px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+    #preview-inner.light-theme th {
+      background-color: #f0f0f0;
+      font-weight: bold;
+    }
+
+    #preview-inner.dark-theme th,
+    #preview-inner.dark-theme td {
+      border: 1px solid #555;
+      padding: 8px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+    #preview-inner.dark-theme th {
+      background-color: #37373d;
+      font-weight: bold;
+    }
+
+    /* ── RAW HTML ── */
+    #raw-toolbar {
+      background: var(--panel2);
+      border-bottom: 1px solid var(--border);
+      padding: 5px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    #raw-output {
+      flex: 1;
+      background: #1e1e1e;
+      color: #ce9178;
+      border: none;
+      padding: 12px;
+      font-family: 'Cascadia Code', 'Consolas', monospace;
+      font-size: 12px;
+      resize: none;
+      outline: none;
+      line-height: 1.6;
+    }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--panel2);
+      border: 1px solid var(--border2);
+      border-radius: 6px;
+      padding: 20px;
+      width: 500px;
+      max-width: 90vw;
+    }
+
+    .modal h3 {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: var(--text);
+    }
+
+    .modal textarea {
+      width: 100%;
+      height: 160px;
+      background: #1e1e1e;
+      color: var(--text);
+      border: 1px solid var(--border2);
+      border-radius: 3px;
+      padding: 8px;
+      font-family: monospace;
+      font-size: 12px;
+      resize: vertical;
+      outline: none;
+      margin-bottom: 12px;
+    }
+
+    .modal textarea:focus { border-color: var(--accent); }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+    .modal-msg {
+      font-size: 11px;
+      color: var(--danger);
+      margin-bottom: 8px;
+      min-height: 16px;
+    }
+
+    /* ── CLOZE POPUP ── */
+    #cloze-popup {
+      display: none;
+      position: fixed;
+      background: var(--panel2);
+      border: 1px solid var(--border2);
+      border-radius: 4px;
+      padding: 8px;
+      z-index: 200;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      min-width: 160px;
+    }
+    #cloze-popup.open { display: block; }
+
+    #cloze-popup .popup-title {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+    }
+
+    #cloze-popup .popup-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    #cloze-popup input[type=number] {
+      width: 50px;
+      background: #1e1e1e;
+      color: var(--text);
+      border: 1px solid var(--border2);
+      border-radius: 3px;
+      padding: 2px 6px;
+      font-size: 12px;
+      outline: none;
+    }
+
+    /* ── TOAST ── */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #37373d;
+      color: var(--text);
+      border: 1px solid var(--border2);
+      border-radius: 4px;
+      padding: 8px 16px;
+      font-size: 12px;
+      z-index: 300;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    /* ── MISC ── */
+    .autosave-badge {
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-left: auto;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ────────────────── TOOLBAR ────────────────── -->
+<div id="toolbar">
+  <span class="toolbar-label">Table:</span>
+  <button class="btn small" id="btn-add-row" title="Add row below">+Row</button>
+  <button class="btn small" id="btn-del-row" title="Delete last row">-Row</button>
+  <button class="btn small" id="btn-add-col" title="Add column right">+Col</button>
+  <button class="btn small" id="btn-del-col" title="Delete last column">-Col</button>
+
+  <div class="toolbar-sep"></div>
+  <span class="toolbar-label">Cloze:</span>
+  <button class="btn small accent" id="btn-cloze" title="Wrap selection as cloze (Ctrl+K)">{{c}} Ctrl+K</button>
+  <button class="btn small" id="btn-reset-cloze" title="Reset cloze numbering">Reset #</button>
+
+  <div class="toolbar-sep"></div>
+  <span class="toolbar-label">Import:</span>
+  <button class="btn small" id="btn-import-html" title="Import from HTML">HTML</button>
+
+  <div class="toolbar-sep"></div>
+  <span class="toolbar-label">File:</span>
+  <button class="btn small" id="btn-save-json" title="Save as JSON">Save</button>
+  <button class="btn small" id="btn-load-json" title="Load JSON">Load</button>
+  <input type="file" id="file-input-json" accept=".json" style="display:none">
+  <button class="btn small" id="btn-export-snippet" title="Export Anki HTML snippet">Export</button>
+  <button class="btn small" id="btn-new" title="New (clear all)">New</button>
+
+  <span class="autosave-badge" id="autosave-badge">autosaved</span>
+</div>
+
+<!-- ────────────────── FORMAT BAR ────────────────── -->
+<div id="format-bar">
+  <!-- TEXT FORMAT: operate on text selection inside focused cell -->
+  <span class="toolbar-label">Text:</span>
+  <button class="fmt-btn" data-cmd="bold"          title="Bold (Ctrl+B)"><b>B</b></button>
+  <button class="fmt-btn" data-cmd="italic"        title="Italic (Ctrl+I)"><i>I</i></button>
+  <button class="fmt-btn" data-cmd="underline"     title="Underline (Ctrl+U)"><u>U</u></button>
+  <button class="fmt-btn" data-cmd="strikeThrough" title="Strikethrough"><s>S</s></button>
+
+  <div class="toolbar-sep"></div>
+
+  <!-- CELL FORMAT: operate on selectionState.cells -->
+  <span class="toolbar-label">Cell:</span>
+  <button class="fmt-btn" data-align="left"   title="Align Left" style="font-size:15px">⇤</button>
+  <button class="fmt-btn" data-align="center" title="Align Center" style="font-size:15px">≡</button>
+  <button class="fmt-btn" data-align="right"  title="Align Right" style="font-size:15px">⇥</button>
+
+  <div class="toolbar-sep"></div>
+  <button class="btn small" id="btn-make-th" title="Make selected cells header (th)">→th</button>
+  <button class="btn small" id="btn-make-td" title="Make selected cells data (td)">→td</button>
+
+  <div class="toolbar-sep"></div>
+  <button class="btn small" id="btn-merge"   title="Merge selected cells (Shift+click to select range)">Merge</button>
+  <button class="btn small" id="btn-unmerge" title="Unmerge selected cell">Unmerge</button>
+
+  <span style="margin-left:auto;font-size:10px;color:var(--text-dim)">Click=select cell · Shift+click=extend · Shift+enter=cell break</span>
+</div>
+
+<!-- ────────────────── MAIN ────────────────── -->
+<div id="main">
+
+  <!-- LEFT: Editor -->
+  <div id="left-panel">
+    <div class="panel-header">Table Editor</div>
+    <div id="table-container">
+      <table id="editor-table"></table>
+    </div>
+  </div>
+
+  <!-- RIGHT: Preview + Raw -->
+  <div id="right-panel">
+    <div class="tabs">
+      <div class="tab active" data-tab="preview">Preview</div>
+      <div class="tab" data-tab="raw">Raw HTML</div>
+    </div>
+
+    <!-- PREVIEW TAB -->
+    <div class="tab-content active" id="tab-preview">
+      <div id="preview-toolbar">
+        <span class="toolbar-label" style="font-size:11px">Theme:</span>
+        <button class="btn small" id="btn-theme-light">Light</button>
+        <button class="btn small" id="btn-theme-dark">Dark</button>
+        <span style="margin-left:auto;font-size:11px;color:var(--text-dim)">~600px Anki width</span>
+      </div>
+      <div id="preview-container">
+        <div id="preview-inner" class="light-theme"></div>
+      </div>
+    </div>
+
+    <!-- RAW HTML TAB -->
+    <div class="tab-content" id="tab-raw">
+      <div id="raw-toolbar">
+        <button class="btn small accent" id="btn-copy-anki">Copy for Anki</button>
+        <button class="btn small" id="btn-export-full">Export full .html</button>
+      </div>
+      <textarea id="raw-output" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+</div>
+
+<!-- ────────────────── MODALS ────────────────── -->
+
+<!-- Import HTML Modal -->
+<div class="modal-overlay" id="modal-import">
+  <div class="modal">
+    <h3>Import HTML Table</h3>
+    <p style="font-size:12px;color:var(--text-dim);margin-bottom:10px">Paste an HTML table below. The first &lt;table&gt; found will be imported.</p>
+    <textarea id="import-textarea" placeholder="<table>...</table>"></textarea>
+    <div class="modal-msg" id="import-msg"></div>
+    <div class="modal-actions">
+      <button class="btn" id="btn-import-cancel">Cancel</button>
+      <button class="btn accent" id="btn-import-confirm">Import</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cloze Popup -->
+<div id="cloze-popup">
+  <div class="popup-title" id="popup-title">Cloze</div>
+  <div class="popup-row">
+    <span style="font-size:11px;color:var(--text-dim)">n=</span>
+    <input type="number" id="popup-n-input" min="1" max="99" value="1">
+    <button class="btn small" id="popup-renumber">Set</button>
+  </div>
+  <div class="popup-row">
+    <button class="btn small danger" id="popup-delete">Delete cloze</button>
+    <button class="btn small" id="popup-close">×</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════════════
+
+let state = {
+  rows: 3,
+  cols: 3,
+  cells: [],
+  clozeCounter: 1
+}
+
+// Selection state (UI only — not serialized)
+let selectionState = {
+  anchor: null,       // {r, c}
+  cells: new Set()    // "r,c" keys of selected visible cells
+}
+
+function makeCellId(r, c) {
+  return `r${r}c${c}`
+}
+
+function makeCell(r, c, overrides = {}) {
+  return {
+    id: makeCellId(r, c),
+    html: '',
+    tag: 'td',
+    rowspan: 1,
+    colspan: 1,
+    hidden: false,
+    align: 'left',
+    ...overrides
+  }
+}
+
+function initState(rows, cols) {
+  state.rows = rows
+  state.cols = cols
+  state.clozeCounter = 1
+  state.cells = []
+  for (let r = 0; r < rows; r++) {
+    state.cells[r] = []
+    for (let c = 0; c < cols; c++) {
+      // First row defaults to th
+      state.cells[r][c] = makeCell(r, c, { tag: r === 0 ? 'th' : 'td' })
+    }
+  }
+}
+
+// ══════════════════════════════════════════════════════
+//  SYNC: DOM → STATE
+// ══════════════════════════════════════════════════════
+
+function syncCellToState(cellEl) {
+  const r = parseInt(cellEl.dataset.row)
+  const c = parseInt(cellEl.dataset.col)
+  if (isNaN(r) || isNaN(c)) return
+  if (!state.cells[r] || !state.cells[r][c]) return
+  state.cells[r][c].html = cellEl.innerHTML
+}
+
+function syncAllCells() {
+  document.querySelectorAll('.cell-editor').forEach(el => syncCellToState(el))
+}
+
+// ══════════════════════════════════════════════════════
+//  SELECTION
+// ══════════════════════════════════════════════════════
+
+function selectCell(r, c) {
+  selectionState.anchor = { r, c }
+  selectionState.cells.clear()
+  selectionState.cells.add(`${r},${c}`)
+  applySelectionVisuals()
+}
+
+function extendSelection(r, c) {
+  if (!selectionState.anchor) {
+    selectCell(r, c)
+    return
+  }
+  const { r: ar, c: ac } = selectionState.anchor
+  const minR = Math.min(ar, r), maxR = Math.max(ar, r)
+  const minC = Math.min(ac, c), maxC = Math.max(ac, c)
+  selectionState.cells.clear()
+  for (let row = minR; row <= maxR; row++)
+    for (let col = minC; col <= maxC; col++)
+      selectionState.cells.add(`${row},${col}`)
+  applySelectionVisuals()
+}
+
+function clearSelection() {
+  selectionState.anchor = null
+  selectionState.cells.clear()
+  applySelectionVisuals()
+}
+
+function applySelectionVisuals() {
+  document.querySelectorAll('#editor-table td, #editor-table th').forEach(el => {
+    const editor = el.querySelector('.cell-editor')
+    if (!editor) return
+    const r = editor.dataset.row
+    const c = editor.dataset.col
+    el.classList.toggle('cell-selected', selectionState.cells.has(`${r},${c}`))
+  })
+}
+
+// ══════════════════════════════════════════════════════
+//  RENDER TABLE
+// ══════════════════════════════════════════════════════
+
+function renderTable() {
+  const table = document.getElementById('editor-table')
+  table.innerHTML = ''
+  clearSelection()
+
+  for (let r = 0; r < state.rows; r++) {
+    const tr = document.createElement('tr')
+
+    for (let c = 0; c < state.cols; c++) {
+      const cell = state.cells[r][c]
+      if (cell.hidden) continue
+
+      const el = document.createElement(cell.tag)
+      if (cell.rowspan > 1) el.rowSpan = cell.rowspan
+      if (cell.colspan > 1) el.colSpan = cell.colspan
+      if (cell.align && cell.align !== 'left') el.style.textAlign = cell.align
+
+      // Selection event on the cell wrapper (td/th)
+      ;(function(row, col) {
+        el.addEventListener('mousedown', (e) => {
+          // Don't interfere with cloze span clicks
+          if (e.target.closest('.cloze[data-cloze-id]')) return
+          if (e.shiftKey) {
+            e.preventDefault()
+            extendSelection(row, col)
+          } else {
+            selectCell(row, col)
+          }
+        })
+      })(r, c)
+
+      const editor = document.createElement('div')
+      editor.className = 'cell-editor'
+      editor.contentEditable = 'true'
+      editor.dataset.row = r
+      editor.dataset.col = c
+      editor.innerHTML = cell.html
+      editor.spellcheck = false
+
+      editor.addEventListener('input', onCellInput)
+      editor.addEventListener('keydown', onCellKeydown)
+      editor.addEventListener('paste', onCellPaste)
+
+      el.appendChild(editor)
+      tr.appendChild(el)
+    }
+
+    table.appendChild(tr)
+  }
+
+  updateOutput()
+}
+
+// ══════════════════════════════════════════════════════
+//  CELL EVENTS
+// ══════════════════════════════════════════════════════
+
+let outputDebounce = null
+
+function onCellInput(e) {
+  syncCellToState(e.target)
+  clearTimeout(outputDebounce)
+  outputDebounce = setTimeout(updateOutput, 150)
+}
+
+function onCellKeydown(e) {
+  if (e.ctrlKey && e.key === 'k') {
+    e.preventDefault()
+    wrapSelectionAsCloze()
+    return
+  }
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault()
+    document.execCommand('insertHTML', false, '<br>')
+    return
+  }
+  if (e.key === 'Tab') {
+    e.preventDefault()
+    const r = parseInt(e.target.dataset.row)
+    const c = parseInt(e.target.dataset.col)
+    navigateCell(r, c, e.shiftKey ? -1 : 1)
+    return
+  }
+  if (e.key === 'Escape') {
+    e.target.blur()
+    closeClozePopup()
+  }
+}
+
+function onCellPaste(e) {
+  e.preventDefault()
+  const text = e.clipboardData.getData('text/plain')
+  document.execCommand('insertText', false, text)
+}
+
+function navigateCell(r, c, dir) {
+  const cells = Array.from(document.querySelectorAll('.cell-editor'))
+  const idx = cells.findIndex(el => parseInt(el.dataset.row) === r && parseInt(el.dataset.col) === c)
+  if (idx === -1) return
+  const next = cells[idx + dir]
+  if (next) {
+    next.focus()
+    const range = document.createRange()
+    range.selectNodeContents(next)
+    range.collapse(false)
+    window.getSelection().removeAllRanges()
+    window.getSelection().addRange(range)
+  }
+}
+
+// ══════════════════════════════════════════════════════
+//  CELL OPERATIONS (act on selectionState)
+// ══════════════════════════════════════════════════════
+
+function setCellTag(tag) {
+  syncAllCells()
+  for (const key of selectionState.cells) {
+    const [r, c] = key.split(',').map(Number)
+    const cell = state.cells[r]?.[c]
+    if (!cell || cell.hidden) continue
+    cell.tag = tag
+  }
+  renderTable()
+  showToast(`Changed to <${tag}>`)
+}
+
+function setCellAlign(align) {
+  syncAllCells()
+  for (const key of selectionState.cells) {
+    const [r, c] = key.split(',').map(Number)
+    const cell = state.cells[r]?.[c]
+    if (!cell || cell.hidden) continue
+    cell.align = align
+  }
+  renderTable()
+}
+
+function mergeCells() {
+  if (selectionState.cells.size < 2) {
+    showToast('Select 2+ cells to merge (Shift+click to extend)')
+    return
+  }
+
+  const coords = [...selectionState.cells].map(k => k.split(',').map(Number))
+  const minR = Math.min(...coords.map(([r]) => r))
+  const maxR = Math.max(...coords.map(([r]) => r))
+  const minC = Math.min(...coords.map(([, c]) => c))
+  const maxC = Math.max(...coords.map(([, c]) => c))
+
+  // Validate: all cells in bbox must be selected and not hidden
+  for (let r = minR; r <= maxR; r++) {
+    for (let c = minC; c <= maxC; c++) {
+      if (!selectionState.cells.has(`${r},${c}`)) {
+        showToast('Select a complete rectangular region')
+        return
+      }
+      if (state.cells[r]?.[c]?.hidden) {
+        showToast('Selection contains already-merged cells — unmerge first')
+        return
+      }
+    }
+  }
+
+  syncAllCells()
+
+  // Collect non-empty HTML from all cells
+  const parts = []
+  for (let r = minR; r <= maxR; r++)
+    for (let c = minC; c <= maxC; c++)
+      if (state.cells[r][c].html.trim()) parts.push(state.cells[r][c].html.trim())
+
+  // Top-left becomes the merged cell (keeps its tag)
+  state.cells[minR][minC].colspan = maxC - minC + 1
+  state.cells[minR][minC].rowspan = maxR - minR + 1
+  state.cells[minR][minC].html = parts.join('<br>')
+
+  // All others → hidden + cleared
+  for (let r = minR; r <= maxR; r++) {
+    for (let c = minC; c <= maxC; c++) {
+      if (r === minR && c === minC) continue
+      state.cells[r][c].hidden = true
+      state.cells[r][c].html = ''
+      state.cells[r][c].rowspan = 1
+      state.cells[r][c].colspan = 1
+    }
+  }
+
+  renderTable()
+  showToast('Cells merged')
+}
+
+function unmergeCells() {
+  syncAllCells()
+  let unmergedAny = false
+
+  for (const key of selectionState.cells) {
+    const [r, c] = key.split(',').map(Number)
+    const cell = state.cells[r]?.[c]
+    if (!cell || cell.hidden) continue
+    if (cell.rowspan <= 1 && cell.colspan <= 1) continue
+
+    const rs = cell.rowspan
+    const cs = cell.colspan
+    cell.rowspan = 1
+    cell.colspan = 1
+
+    for (let dr = 0; dr < rs; dr++) {
+      for (let dc = 0; dc < cs; dc++) {
+        if (dr === 0 && dc === 0) continue
+        const target = state.cells[r + dr]?.[c + dc]
+        if (target) {
+          target.hidden = false
+          target.html = ''
+          target.rowspan = 1
+          target.colspan = 1
+          target.tag = 'td'
+          target.align = 'left'
+        }
+      }
+    }
+    unmergedAny = true
+  }
+
+  if (!unmergedAny) {
+    showToast('No merged cells in selection')
+    return
+  }
+  renderTable()
+  showToast('Cells unmerged')
+}
+
+// ══════════════════════════════════════════════════════
+//  CLOZE
+// ══════════════════════════════════════════════════════
+
+function wrapSelectionAsCloze() {
+  const sel = window.getSelection()
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+    showToast('Select text first')
+    return
+  }
+
+  const range = sel.getRangeAt(0)
+  const anchor = range.startContainer.parentElement?.closest?.('.cell-editor')
+  const focus = range.endContainer.parentElement?.closest?.('.cell-editor')
+
+  if (!anchor || anchor !== focus) {
+    showToast('Selection must be within a single cell')
+    return
+  }
+
+  const n = state.clozeCounter++
+
+  const span = document.createElement('span')
+  span.dataset.clozeId = Math.random().toString(36).slice(2)
+  span.dataset.clozeN = n
+  span.className = 'cloze'
+  if (n > 9) span.style.cssText = getClozeColorStyle(n)
+
+  try {
+    const fragment = range.extractContents()
+    const cleaned = document.createElement('span')
+    cleaned.appendChild(fragment)
+    span.innerHTML = cleaned.innerHTML
+    range.insertNode(span)
+    sel.removeAllRanges()
+    syncCellToState(anchor)
+    updateOutput()
+    showToast(`Cloze c${n} added`)
+  } catch (err) {
+    showToast('Could not wrap selection')
+  }
+}
+
+function getClozeColorStyle(n) {
+  const colors = [
+    'background:rgba(86,156,214,0.3);color:#9cdcfe',
+    'background:rgba(206,145,120,0.3);color:#f4a261',
+    'background:rgba(78,201,176,0.3);color:#4ec9b0',
+    'background:rgba(197,134,192,0.3);color:#c586c0',
+    'background:rgba(244,71,71,0.3);color:#f44747',
+    'background:rgba(220,220,170,0.3);color:#dcdcaa',
+    'background:rgba(156,220,254,0.3);color:#9cdcfe',
+    'background:rgba(206,145,120,0.3);color:#ce9178',
+    'background:rgba(78,201,176,0.3);color:#4ec9b0',
+  ]
+  return colors[(n - 1) % colors.length]
+}
+
+function resetClozeNumbering() {
+  syncAllCells()
+  let counter = 1
+  document.querySelectorAll('.cloze[data-cloze-id]').forEach(span => {
+    span.dataset.clozeN = counter
+    if (counter > 9) span.style.cssText = getClozeColorStyle(counter)
+    else span.style.cssText = ''
+    counter++
+  })
+  state.clozeCounter = counter
+  syncAllCells()
+  updateOutput()
+  showToast('Cloze numbers reset')
+}
+
+// ══════════════════════════════════════════════════════
+//  CLOZE POPUP
+// ══════════════════════════════════════════════════════
+
+let activePopupSpan = null
+
+function openClozePopup(span, x, y) {
+  activePopupSpan = span
+  const popup = document.getElementById('cloze-popup')
+  document.getElementById('popup-title').textContent = `Cloze c${span.dataset.clozeN}: "${span.textContent.slice(0, 30)}"`
+  document.getElementById('popup-n-input').value = span.dataset.clozeN
+  popup.style.left = Math.min(x, window.innerWidth - 180) + 'px'
+  popup.style.top = Math.min(y + 8, window.innerHeight - 120) + 'px'
+  popup.classList.add('open')
+}
+
+function closeClozePopup() {
+  document.getElementById('cloze-popup').classList.remove('open')
+  activePopupSpan = null
+}
+
+document.getElementById('popup-close').onclick = closeClozePopup
+
+document.getElementById('popup-delete').onclick = () => {
+  if (!activePopupSpan) return
+  const parent = activePopupSpan.closest('.cell-editor')
+  const text = document.createTextNode(activePopupSpan.textContent)
+  activePopupSpan.replaceWith(text)
+  if (parent) syncCellToState(parent)
+  closeClozePopup()
+  updateOutput()
+}
+
+document.getElementById('popup-renumber').onclick = () => {
+  if (!activePopupSpan) return
+  const n = parseInt(document.getElementById('popup-n-input').value)
+  if (isNaN(n) || n < 1) return
+  activePopupSpan.dataset.clozeN = n
+  if (n > 9) activePopupSpan.style.cssText = getClozeColorStyle(n)
+  else activePopupSpan.style.cssText = ''
+  const parent = activePopupSpan.closest('.cell-editor')
+  if (parent) syncCellToState(parent)
+  closeClozePopup()
+  updateOutput()
+}
+
+document.getElementById('editor-table').addEventListener('click', (e) => {
+  const span = e.target.closest('.cloze[data-cloze-id]')
+  if (span) {
+    e.preventDefault()
+    e.stopPropagation()
+    openClozePopup(span, e.clientX, e.clientY)
+  } else {
+    closeClozePopup()
+  }
+})
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeClozePopup()
+})
+
+// ══════════════════════════════════════════════════════
+//  OUTPUT GENERATION
+// ══════════════════════════════════════════════════════
+
+const TABLE_STYLE = `<style>
+table { border-collapse: collapse; width: 100%; max-width: 600px; }
+th, td { border: 1px solid #ccc; padding: 8px 12px; text-align: left; vertical-align: top; }
+th { background-color: #f0f0f0; font-weight: bold; }
+</style>`
+
+function canonicalizeHTML(html) {
+  const div = document.createElement('div')
+  div.innerHTML = html
+  // b → strong
+  div.querySelectorAll('b').forEach(el => {
+    const s = document.createElement('strong')
+    s.innerHTML = el.innerHTML
+    el.replaceWith(s)
+  })
+  // i → em
+  div.querySelectorAll('i:not(.fmt-btn i)').forEach(el => {
+    const s = document.createElement('em')
+    s.innerHTML = el.innerHTML
+    el.replaceWith(s)
+  })
+  // Remove empty/unnecessary spans (not cloze spans)
+  div.querySelectorAll('span:not([data-cloze-id]):not([data-cloze-n])').forEach(el => {
+    if (!el.style.cssText && !el.className) {
+      el.replaceWith(...el.childNodes)
+    }
+  })
+  return div.innerHTML
+}
+
+function clozeSpansToText(html) {
+  const div = document.createElement('div')
+  div.innerHTML = html
+  div.querySelectorAll('[data-cloze-n]').forEach(span => {
+    const n = span.dataset.clozeN
+    // Use innerHTML to preserve formatting inside cloze (e.g. <strong>)
+    const inner = span.innerHTML
+    const node = document.createTextNode(`{{c${n}::${inner}}}`)
+    span.replaceWith(node)
+  })
+  return div.innerHTML
+}
+
+function generateOutputHTML() {
+  syncAllCells()
+
+  let tableHTML = '<table>\n'
+  for (let r = 0; r < state.rows; r++) {
+    tableHTML += '  <tr>\n'
+    for (let c = 0; c < state.cols; c++) {
+      const cell = state.cells[r][c]
+      if (cell.hidden) continue
+      const tag = cell.tag
+      const attrs = []
+      if (cell.rowspan > 1) attrs.push(`rowspan="${cell.rowspan}"`)
+      if (cell.colspan > 1) attrs.push(`colspan="${cell.colspan}"`)
+      if (cell.align && cell.align !== 'left') attrs.push(`style="text-align:${cell.align}"`)
+      const attrStr = attrs.length ? ' ' + attrs.join(' ') : ''
+      const canonical = canonicalizeHTML(cell.html)
+      const content = clozeSpansToText(canonical)
+      tableHTML += `    <${tag}${attrStr}>${content}</${tag}>\n`
+    }
+    tableHTML += '  </tr>\n'
+  }
+  tableHTML += '</table>'
+
+  return TABLE_STYLE + '\n' + tableHTML
+}
+
+function updateOutput() {
+  const html = generateOutputHTML()
+
+  document.getElementById('raw-output').value = html
+
+  const previewHTML = html.replace(/<style[\s\S]*?<\/style>/i, '')
+  document.getElementById('preview-inner').innerHTML = previewHTML
+
+  debouncedAutosave()
+}
+
+// ══════════════════════════════════════════════════════
+//  TABLE CONTROLS
+// ══════════════════════════════════════════════════════
+
+function addRow() {
+  syncAllCells()
+  const r = state.rows
+  state.cells[r] = []
+  for (let c = 0; c < state.cols; c++) {
+    state.cells[r][c] = makeCell(r, c, { tag: 'td' })
+  }
+  state.rows++
+  renderTable()
+}
+
+function deleteRow() {
+  if (state.rows <= 1) { showToast('Need at least 1 row'); return }
+  syncAllCells()
+  state.rows--
+  state.cells.splice(state.rows, 1)
+  for (let r = 0; r < state.rows; r++) {
+    for (let c = 0; c < state.cols; c++) {
+      const cell = state.cells[r][c]
+      if (r + cell.rowspan - 1 >= state.rows) {
+        cell.rowspan = Math.max(1, state.rows - r)
+      }
+    }
+  }
+  renderTable()
+}
+
+function addCol() {
+  syncAllCells()
+  const c = state.cols
+  for (let r = 0; r < state.rows; r++) {
+    state.cells[r][c] = makeCell(r, c, { tag: 'td' })
+  }
+  state.cols++
+  renderTable()
+}
+
+function deleteCol() {
+  if (state.cols <= 1) { showToast('Need at least 1 column'); return }
+  syncAllCells()
+  state.cols--
+  for (let r = 0; r < state.rows; r++) {
+    state.cells[r].splice(state.cols, 1)
+    for (let c = 0; c < state.cols; c++) {
+      const cell = state.cells[r][c]
+      if (c + cell.colspan - 1 >= state.cols) {
+        cell.colspan = Math.max(1, state.cols - c)
+      }
+    }
+  }
+  renderTable()
+}
+
+// ══════════════════════════════════════════════════════
+//  IMPORT HTML
+// ══════════════════════════════════════════════════════
+
+function importHTMLTable(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const tables = doc.querySelectorAll('table')
+  const msgEl = document.getElementById('import-msg')
+
+  if (tables.length === 0) { msgEl.textContent = 'No <table> found in the HTML.'; return false }
+  if (tables.length > 1) {
+    msgEl.textContent = `Found ${tables.length} tables — importing the first one.`
+  } else {
+    msgEl.textContent = ''
+  }
+
+  const table = tables[0]
+  const rows = Array.from(table.querySelectorAll('tr'))
+  if (rows.length === 0) { msgEl.textContent = 'Table has no rows.'; return false }
+
+  const numRows = rows.length
+  const numCols = Math.max(...rows.map(tr =>
+    Array.from(tr.children).reduce((sum, el) => sum + (parseInt(el.getAttribute('colspan')) || 1), 0)
+  ))
+
+  const grid = Array.from({ length: numRows }, () => new Array(numCols).fill(null))
+
+  const newCells = Array.from({ length: numRows }, (_, r) =>
+    Array.from({ length: numCols }, (_, c) => ({
+      id: makeCellId(r, c),
+      html: '',
+      tag: 'td',
+      rowspan: 1,
+      colspan: 1,
+      hidden: false,
+      align: 'left'
+    }))
+  )
+
+  rows.forEach((tr, r) => {
+    let colIdx = 0
+    Array.from(tr.children).forEach(el => {
+      if (!['TD', 'TH'].includes(el.tagName)) return
+      while (grid[r] && grid[r][colIdx] !== null) colIdx++
+      if (colIdx >= numCols) return
+
+      const rs = parseInt(el.getAttribute('rowspan')) || 1
+      const cs = parseInt(el.getAttribute('colspan')) || 1
+      const tag = el.tagName.toLowerCase()
+
+      // Detect inline text-align
+      const styleAlign = el.style.textAlign || el.getAttribute('align') || 'left'
+
+      const cleanDiv = document.createElement('div')
+      cleanDiv.innerHTML = el.innerHTML
+      cleanDiv.querySelectorAll('script,style,meta').forEach(n => n.remove())
+
+      newCells[r][colIdx] = {
+        id: makeCellId(r, colIdx),
+        html: cleanDiv.innerHTML.trim(),
+        tag: tag,
+        rowspan: Math.min(rs, numRows - r),
+        colspan: Math.min(cs, numCols - colIdx),
+        hidden: false,
+        align: ['left', 'center', 'right'].includes(styleAlign) ? styleAlign : 'left'
+      }
+
+      for (let dr = 0; dr < rs && r + dr < numRows; dr++) {
+        for (let dc = 0; dc < cs && colIdx + dc < numCols; dc++) {
+          if (dr === 0 && dc === 0) continue
+          if (grid[r + dr]) {
+            grid[r + dr][colIdx + dc] = 'occupied'
+            newCells[r + dr][colIdx + dc].hidden = true
+          }
+        }
+      }
+
+      grid[r][colIdx] = 'used'
+      colIdx += cs
+    })
+  })
+
+  state.rows = numRows
+  state.cols = numCols
+  state.cells = newCells
+  state.clozeCounter = 1
+
+  renderTable()
+  return true
+}
+
+// ══════════════════════════════════════════════════════
+//  SAVE / LOAD / EXPORT
+// ══════════════════════════════════════════════════════
+
+function saveJSON() {
+  syncAllCells()
+  const data = {
+    version: 2,
+    savedAt: new Date().toISOString(),
+    state: JSON.parse(JSON.stringify(state))
+  }
+  downloadBlob(JSON.stringify(data, null, 2), 'anki-table.json', 'application/json')
+  showToast('Saved as .json')
+}
+
+function loadJSON(file) {
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result)
+      if (!data.version || !data.state) throw new Error('Invalid format')
+      // Migrate v1: add align field if missing
+      if (data.version < 2 && data.state.cells) {
+        data.state.cells.forEach(row => row.forEach(cell => {
+          if (!cell.align) cell.align = 'left'
+        }))
+      }
+      Object.assign(state, data.state)
+      renderTable()
+      showToast('Loaded successfully')
+    } catch (err) {
+      showToast('Error: invalid JSON file')
+    }
+  }
+  reader.readAsText(file)
+}
+
+function exportSnippet() {
+  const html = generateOutputHTML()
+  downloadBlob(html, 'anki-table-snippet.html', 'text/html')
+  showToast('Exported as HTML snippet')
+}
+
+function exportFullHTML() {
+  const tableHTML = generateOutputHTML()
+  const fullHTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Anki Table</title>
+</head>
+<body>
+${tableHTML}
+</body>
+</html>`
+  downloadBlob(fullHTML, 'anki-table.html', 'text/html')
+  showToast('Exported as full HTML')
+}
+
+function downloadBlob(content, filename, type) {
+  const blob = new Blob([content], { type })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+// ══════════════════════════════════════════════════════
+//  AUTOSAVE
+// ══════════════════════════════════════════════════════
+
+let autosaveDebounce = null
+
+function debouncedAutosave() {
+  clearTimeout(autosaveDebounce)
+  autosaveDebounce = setTimeout(autosave, 800)
+}
+
+function autosave() {
+  try {
+    syncAllCells()
+    const data = {
+      version: 2,
+      savedAt: new Date().toISOString(),
+      state: JSON.parse(JSON.stringify(state))
+    }
+    localStorage.setItem('anki-converter', JSON.stringify(data))
+    const badge = document.getElementById('autosave-badge')
+    badge.textContent = 'autosaved ' + new Date().toLocaleTimeString()
+  } catch (e) {}
+}
+
+function restoreAutosave() {
+  try {
+    const raw = localStorage.getItem('anki-converter')
+    if (!raw) return false
+    const data = JSON.parse(raw)
+    if (!data.version || !data.state) return false
+    // Migrate v1
+    if (data.version < 2 && data.state.cells) {
+      data.state.cells.forEach(row => row.forEach(cell => {
+        if (!cell.align) cell.align = 'left'
+      }))
+    }
+    Object.assign(state, data.state)
+    return true
+  } catch (e) {
+    return false
+  }
+}
+
+// ══════════════════════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════════════════════
+
+let toastTimeout = null
+function showToast(msg) {
+  const toast = document.getElementById('toast')
+  toast.textContent = msg
+  toast.classList.add('show')
+  clearTimeout(toastTimeout)
+  toastTimeout = setTimeout(() => toast.classList.remove('show'), 2000)
+}
+
+// ══════════════════════════════════════════════════════
+//  TABS
+// ══════════════════════════════════════════════════════
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    const id = tab.dataset.tab
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'))
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'))
+    tab.classList.add('active')
+    document.getElementById('tab-' + id).classList.add('active')
+  })
+})
+
+// ══════════════════════════════════════════════════════
+//  FORMAT BAR — TEXT BUTTONS (mousedown + preventDefault)
+// ══════════════════════════════════════════════════════
+
+document.querySelectorAll('.fmt-btn[data-cmd]').forEach(btn => {
+  btn.addEventListener('mousedown', e => {
+    e.preventDefault() // don't blur cell — preserve text selection
+    document.execCommand(btn.dataset.cmd, false, null)
+    const focused = document.querySelector('.cell-editor:focus')
+    if (focused) {
+      syncCellToState(focused)
+      updateOutput()
+    }
+  })
+})
+
+document.querySelectorAll('.fmt-btn[data-align]').forEach(btn => {
+  btn.addEventListener('mousedown', e => {
+    e.preventDefault()
+    setCellAlign(btn.dataset.align)
+  })
+})
+
+// Active state for text format buttons (best-effort)
+document.addEventListener('selectionchange', () => {
+  document.querySelectorAll('.fmt-btn[data-cmd]').forEach(btn => {
+    try {
+      btn.classList.toggle('active', document.queryCommandState(btn.dataset.cmd))
+    } catch (e) {}
+  })
+})
+
+// ══════════════════════════════════════════════════════
+//  TOOLBAR BUTTON WIRING
+// ══════════════════════════════════════════════════════
+
+document.getElementById('btn-add-row').onclick = addRow
+document.getElementById('btn-del-row').onclick = deleteRow
+document.getElementById('btn-add-col').onclick = addCol
+document.getElementById('btn-del-col').onclick = deleteCol
+
+document.getElementById('btn-cloze').onclick = wrapSelectionAsCloze
+document.getElementById('btn-reset-cloze').onclick = resetClozeNumbering
+
+document.getElementById('btn-make-th').onclick = () => setCellTag('th')
+document.getElementById('btn-make-td').onclick = () => setCellTag('td')
+document.getElementById('btn-merge').onclick = mergeCells
+document.getElementById('btn-unmerge').onclick = unmergeCells
+
+document.getElementById('btn-save-json').onclick = saveJSON
+document.getElementById('btn-load-json').onclick = () => document.getElementById('file-input-json').click()
+document.getElementById('file-input-json').onchange = (e) => {
+  if (e.target.files[0]) { loadJSON(e.target.files[0]); e.target.value = '' }
+}
+
+document.getElementById('btn-export-snippet').onclick = exportSnippet
+document.getElementById('btn-export-full').onclick = exportFullHTML
+
+document.getElementById('btn-copy-anki').onclick = () => {
+  const html = document.getElementById('raw-output').value
+  navigator.clipboard.writeText(html).then(
+    () => showToast('Copied to clipboard!'),
+    () => {
+      document.getElementById('raw-output').select()
+      document.execCommand('copy')
+      showToast('Copied (fallback)')
+    }
+  )
+}
+
+document.getElementById('btn-new').onclick = () => {
+  if (!confirm('Clear everything and start a new table?')) return
+  initState(3, 3)
+  renderTable()
+  showToast('New table created')
+}
+
+document.getElementById('btn-import-html').onclick = () => {
+  document.getElementById('import-msg').textContent = ''
+  document.getElementById('import-textarea').value = ''
+  document.getElementById('modal-import').classList.add('open')
+  setTimeout(() => document.getElementById('import-textarea').focus(), 50)
+}
+
+document.getElementById('btn-import-cancel').onclick = () => {
+  document.getElementById('modal-import').classList.remove('open')
+}
+
+document.getElementById('btn-import-confirm').onclick = () => {
+  const html = document.getElementById('import-textarea').value.trim()
+  if (!html) { document.getElementById('import-msg').textContent = 'Please paste HTML first.'; return }
+  const ok = importHTMLTable(html)
+  if (ok) document.getElementById('modal-import').classList.remove('open')
+}
+
+document.getElementById('modal-import').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) document.getElementById('modal-import').classList.remove('open')
+})
+
+document.getElementById('btn-theme-light').onclick = () => {
+  document.getElementById('preview-inner').className = 'light-theme'
+}
+document.getElementById('btn-theme-dark').onclick = () => {
+  document.getElementById('preview-inner').className = 'dark-theme'
+}
+
+// ══════════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════════
+
+document.addEventListener('DOMContentLoaded', () => {
+  const restored = restoreAutosave()
+  if (!restored) {
+    initState(3, 4)
+    state.cells[0][0].html = 'Term'
+    state.cells[0][1].html = 'Definition'
+    state.cells[0][2].html = 'Example'
+    state.cells[0][3].html = 'Notes'
+    state.cells[1][0].html = 'Mitosis'
+    state.cells[1][1].html = 'Cell division producing two identical daughter cells'
+    state.cells[1][2].html = 'Skin cell replacement'
+    state.cells[2][0].html = 'Meiosis'
+    state.cells[2][1].html = 'Cell division producing four genetically diverse gametes'
+    state.cells[2][2].html = 'Sperm and egg production'
+  }
+  renderTable()
+})
+</script>
+</body>
+</html>
